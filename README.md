@@ -1,0 +1,1 @@
+# sgq-pintura-solda
