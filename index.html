@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Registros de Inspeção — Pintura & Solda (SGQ Mobile)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- SheetJS com suporte completo a estilos, cores, bordas e mesclagem (XLSX) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      scroll-behavior: smooth;
+      overscroll-behavior-y: contain; /* Evita pull-to-refresh acidental no celular */
+    }
+    body {
+      background-color: #f1f5f9;
+      color: #0f172a;
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .sgq-card {
+      background-color: #ffffff;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .sgq-input {
+      background-color: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: #0f172a;
+      transition: all 0.15s ease;
+    }
+    .sgq-input:focus {
+      outline: none;
+      background-color: #ffffff;
+      border-color: #1d4ed8;
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
+    }
+    /* Botões táteis C / NC / NA otimizados para dedo no chão de fábrica */
+    .tri-btn {
+      min-height: 40px;
+      min-width: 46px;
+      font-weight: 800;
+      font-size: 0.75rem;
+      border-radius: 0.65rem;
+      border: 1.5px solid #cbd5e1;
+      background-color: #f8fafc;
+      color: #475569;
+      transition: all 0.12s ease;
+      user-select: none;
+    }
+    .tri-btn:active {
+      transform: scale(0.96);
+    }
+    .tri-btn.active-C {
+      background-color: #15803d;
+      border-color: #166534;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(21, 128, 61, 0.25);
+    }
+    .tri-btn.active-NC {
+      background-color: #dc2626;
+      border-color: #991b1b;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(220, 38, 38, 0.28);
+    }
+    .tri-btn.active-NA {
+      background-color: #475569;
+      border-color: #334155;
+      color: #ffffff;
+    }
+    .section-disabled {
+      opacity: 0.52;
+      pointer-events: none;
+      filter: grayscale(0.4);
+    }
+    /* Esconde barra de rolagem horizontal nos atalhos */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+      .sgq-card { box-shadow: none !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-28">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-20 right-3 left-3 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+  <!-- Modal de Proteção Contra Saída Acidental (Botão Voltar / Sair) -->
+  <div id="exitGuardModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4 no-print">
+    <div class="bg-white border border-slate-300 max-w-md w-full rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 border border-amber-300 flex items-center justify-center text-xl shrink-0">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Bloqueio de Saída Acidental</h3>
+          <p class="text-xs text-slate-500 font-medium">Proteção ativa contra perda de lançamento</p>
+        </div>
+      </div>
+      <p class="text-sm text-slate-700 mb-2 leading-relaxed">
+        Você apertou para voltar ou sair desta página.
+      </p>
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-5 text-xs text-slate-600 space-y-1">
+        <div class="flex items-center gap-2 text-emerald-700 font-semibold">
+          <i class="fa-solid fa-circle-check"></i>
+          <span>Seu rascunho atual está salvo automaticamente neste aparelho.</span>
+        </div>
+        <div id="exitUnsavedSummary" class="text-slate-600 pl-5"></div>
+      </div>
+      <div class="flex flex-col sm:flex-row justify-end gap-2.5">
+        <button id="exitStayBtn" type="button" class="w-full sm:w-auto px-4 py-3 rounded-xl bg-blue-700 hover:bg-blue-600 text-white text-xs font-extrabold shadow-sm transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-arrow-left"></i> Continuar na Inspeção
+        </button>
+        <button id="exitLeaveBtn" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+          Sair mesmo assim
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Genérico de Confirmação (Limpar / Excluir) -->
+  <div id="actionConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4 no-print">
+    <div class="bg-white border border-slate-300 max-w-md w-full rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-red-100 text-red-700 border border-red-200 flex items-center justify-center text-lg shrink-0">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h3 id="actionModalTitle" class="text-base font-extrabold text-slate-900">Confirmar Ação</h3>
+      </div>
+      <p id="actionModalMsg" class="text-sm text-slate-600 mb-6 leading-relaxed"></p>
+      <div class="flex justify-end gap-2.5">
+        <button id="actionModalCancel" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold">
+          Cancelar
+        </button>
+        <button id="actionModalOk" type="button" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-sm">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cabeçalho Superior Fixo -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md no-print">
+    <div class="max-w-4xl mx-auto px-3 sm:px-5 py-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center font-extrabold text-sm shrink-0 shadow-inner">
+            SGQ
+          </div>
+          <div class="min-w-0 flex-1">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate">
+              Registros de Inspeção — Pintura &amp; Solda
+            </h1>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-300 mt-0.5">
+              <div class="inline-flex items-center gap-1 min-w-0 max-w-[175px] sm:max-w-[240px]">
+                <i class="fa-solid fa-pen text-[9px] text-blue-400 shrink-0"></i>
+                <input
+                  type="text"
+                  id="company_name"
+                  value=""
+                  placeholder="Nome da empresa..."
+                  aria-label="Nome da empresa"
+                  title="Clique para editar o nome da empresa"
+                  class="bg-slate-800/80 hover:bg-slate-800 focus:bg-slate-950 text-blue-300 placeholder-slate-400 font-semibold text-[11px] px-2 py-0.5 rounded-md border border-dashed border-slate-600 focus:border-blue-400 focus:border-solid focus:outline-none w-full transition"
+                />
+              </div>
+              <span>•</span>
+              <span id="autoSaveBadge" class="inline-flex items-center gap-1 text-emerald-400 font-medium whitespace-nowrap">
+                <i class="fa-solid fa-lock text-[10px]"></i> Saída protegida
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btnFullScreen" onclick="toggleFullScreen()" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition" title="Alternar Tela Cheia">
+            <i id="iconFullScreen" class="fa-solid fa-expand"></i>
+            <span class="hidden sm:inline">Tela Cheia</span>
+          </button>
+
+          <button type="button" onclick="exportToExcel()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition" title="Baixar Excel formatado com as 4 abas SGQ">
+            <i class="fa-solid fa-file-excel"></i>
+            <span class="hidden sm:inline">Exportar</span> XLSX
+            <span id="headerSavedCount" class="ml-0.5 px-1.5 py-0.5 rounded-full bg-emerald-800 text-[10px] font-mono">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de Atalhos Rápidos (Rola na mesma página sem trocar de aba) -->
+      <nav class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 mt-2 border-t border-slate-800 text-xs font-bold">
+        <a href="#sec-identificacao" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 whitespace-nowrap transition">
+          <i class="fa-solid fa-id-card text-blue-400 mr-1"></i> Identificação
+        </a>
+        <a href="#sec-camada" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 whitespace-nowrap transition">
+          <i class="fa-solid fa-layer-group text-amber-400 mr-1"></i> 1. Camada Pintura
+        </a>
+        <a href="#sec-visual-pintura" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 whitespace-nowrap transition">
+          <i class="fa-solid fa-eye text-cyan-400 mr-1"></i> 2. Visual Pintura
+        </a>
+        <a href="#sec-visual-solda" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 whitespace-nowrap transition">
+          <i class="fa-solid fa-fire-flame-curved text-orange-400 mr-1"></i> 3. Visual Solda
+        </a>
+        <a href="#sec-historico" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 whitespace-nowrap transition">
+          <i class="fa-solid fa-list-check mr-1"></i> Salvos (<span id="navSavedCount">0</span>)
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal Unificado (Página Única) -->
+  <main class="max-w-4xl mx-auto px-3 sm:px-5 pt-4 space-y-5">
+
+    <!-- ===================================================================== -->
+    <!-- BLOCO 0: IDENTIFICAÇÃO ÚNICA COMPARTILHADA -->
+    <!-- ===================================================================== -->
+    <section id="sec-identificacao" class="sgq-card rounded-2xl p-4 sm:p-5 scroll-mt-28">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-extrabold text-sm">
+            <i class="fa-solid fa-clipboard-list"></i>
+          </span>
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Identificação Única do Lançamento</h2>
+            <p class="text-xs text-slate-500">Preencha uma única vez — aplicado automaticamente às 3 inspeções abaixo</p>
+          </div>
+        </div>
+        <button type="button" onclick="confirmClearDraft()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-600 text-xs font-bold transition no-print">
+          <i class="fa-solid fa-eraser mr-1"></i> Limpar Campos
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
+        <div class="col-span-1 sm:col-span-2">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Data *</label>
+          <input type="date" id="common_data" class="sgq-input w-full rounded-xl px-3 py-2.5 text-sm font-semibold" />
+        </div>
+
+        <div class="col-span-1 sm:col-span-2">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">OP (Ordem Prod.) *</label>
+          <input type="text" id="common_op" placeholder="Ex.: 087 ou 12345" class="sgq-input w-full rounded-xl px-3 py-2.5 text-sm font-bold font-mono" />
+        </div>
+
+        <div class="col-span-2 sm:col-span-2">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Cliente *</label>
+          <input type="text" id="common_cliente" placeholder="Ex.: Cordeiro / McCain" class="sgq-input w-full rounded-xl px-3 py-2.5 text-sm font-semibold" />
+        </div>
+
+        <div class="col-span-2 sm:col-span-2">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Peça / Item / Desenho *</label>
+          <input type="text" id="common_peca" placeholder="Ex.: Base BX-200 / DES 13631" class="sgq-input w-full rounded-xl px-3 py-2.5 text-sm font-semibold" />
+        </div>
+
+        <div class="col-span-1 sm:col-span-2">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Cor (RAL / Munsell)</label>
+          <input type="text" id="common_cor" placeholder="Ex.: RAL 7035 / Cinza" class="sgq-input w-full rounded-xl px-3 py-2.5 text-sm font-semibold" />
+        </div>
+
+        <div class="col-span-1 sm:col-span-2">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Responsável *</label>
+          <input type="text" id="common_responsavel" placeholder="Seu nome" class="sgq-input w-full rounded-xl px-3 py-2.5 text-sm font-semibold" />
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- BLOCO 1: CAMADA DE PINTURA (ESPESSURA SECA) — RQ-INS-01 -->
+    <!-- ===================================================================== -->
+    <section id="sec-camada" class="sgq-card rounded-2xl p-4 sm:p-5 scroll-mt-28 border-l-4 border-l-amber-500">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-mono font-extrabold text-xs">
+            RQ-INS-01
+          </span>
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">1. Camada de Pintura (Espessura Seca)</h2>
+            <p class="text-[11px] text-slate-500">Ref.: ABNT NBR 10443 / ISO 19840 • Mín. 5 leituras (µm)</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span id="badge_camada_res" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-extrabold text-xs">
+            AGUARDANDO
+          </span>
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-300">
+            <input type="checkbox" id="enable_camada" checked onchange="toggleSection('camada')" class="w-4 h-4 accent-blue-700 rounded" />
+            <span class="text-xs font-bold text-slate-800">Incluir</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="body_camada" class="space-y-4">
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
+          <div class="col-span-2 sm:col-span-2">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Etapa</label>
+            <select id="cam_etapa" class="sgq-input w-full rounded-xl px-3 py-2.5 text-sm font-semibold">
+              <option value="Primer + Acabamento (DF)">Primer + Acabamento (DF)</option>
+              <option value="Primer">Primer</option>
+              <option value="Acabamento">Acabamento</option>
+              <option value="Intermediário">Intermediário</option>
+            </select>
+          </div>
+
+          <div class="col-span-2 sm:col-span-2">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Tinta (Realfix)</label>
+            <select id="cam_tinta" onchange="applyPaintSpec()" class="sgq-input w-full rounded-xl px-3 py-2.5 text-sm font-semibold">
+              <option value="Realthane 577 DF">Realthane 577 DF (PU Dupla Função)</option>
+              <option value="Realux 14 Primer">Realux 14 Primer (Alquídico)</option>
+              <option value="Realux 27 DF">Realux 27 DF (Sintético DF)</option>
+              <option value="Realterm 26 DF">Realterm 26 DF (Alta Temp.)</option>
+              <option value="Especificação Cliente">Outra / Especificação Cliente</option>
+            </select>
+          </div>
+
+          <div class="col-span-1 sm:col-span-1">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Nº Demãos</label>
+            <input type="number" id="cam_demaos" value="2" min="1" max="10" inputmode="numeric" onchange="applyPaintSpec()" oninput="applyPaintSpec()" class="sgq-input w-full rounded-xl px-3 py-2.5 text-sm font-bold font-mono text-center" />
+          </div>
+
+          <div class="col-span-1 sm:col-span-1">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Medidor Nº</label>
+            <input type="text" id="cam_medidor" placeholder="MED-004" class="sgq-input w-full rounded-xl px-3 py-2.5 text-sm font-mono font-semibold" />
+          </div>
+
+          <div class="col-span-1 sm:col-span-3">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Esp. Mín. Total (µm)</label>
+            <input type="number" id="cam_esp_min" value="40" inputmode="decimal" oninput="recalcCamada()" class="sgq-input w-full rounded-xl px-3 py-2 text-sm font-mono font-bold text-blue-800" />
+          </div>
+
+          <div class="col-span-1 sm:col-span-3">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Esp. Máx. Total (µm)</label>
+            <input type="number" id="cam_esp_max" value="300" inputmode="decimal" oninput="recalcCamada()" class="sgq-input w-full rounded-xl px-3 py-2 text-sm font-mono font-bold text-blue-800" />
+          </div>
+        </div>
+
+        <!-- 5 Leituras EPS -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold text-slate-700 uppercase tracking-wide">
+              <i class="fa-solid fa-gauge-high text-amber-600 mr-1"></i> Leituras de Espessura Seca (µm)
+            </span>
+            <span class="text-[11px] text-slate-500 font-medium">Digite os 5 pontos</span>
+          </div>
+          <div class="grid grid-cols-5 gap-2">
+            <div>
+              <label class="block text-center text-[11px] font-bold text-slate-500 mb-1">L1</label>
+              <input type="number" step="any" inputmode="decimal" id="cam_l1" oninput="recalcCamada()" placeholder="0" class="sgq-input w-full rounded-xl px-1.5 py-2.5 text-center text-sm sm:text-base font-mono font-extrabold" />
+            </div>
+            <div>
+              <label class="block text-center text-[11px] font-bold text-slate-500 mb-1">L2</label>
+              <input type="number" step="any" inputmode="decimal" id="cam_l2" oninput="recalcCamada()" placeholder="0" class="sgq-input w-full rounded-xl px-1.5 py-2.5 text-center text-sm sm:text-base font-mono font-extrabold" />
+            </div>
+            <div>
+              <label class="block text-center text-[11px] font-bold text-slate-500 mb-1">L3</label>
+              <input type="number" step="any" inputmode="decimal" id="cam_l3" oninput="recalcCamada()" placeholder="0" class="sgq-input w-full rounded-xl px-1.5 py-2.5 text-center text-sm sm:text-base font-mono font-extrabold" />
+            </div>
+            <div>
+              <label class="block text-center text-[11px] font-bold text-slate-500 mb-1">L4</label>
+              <input type="number" step="any" inputmode="decimal" id="cam_l4" oninput="recalcCamada()" placeholder="0" class="sgq-input w-full rounded-xl px-1.5 py-2.5 text-center text-sm sm:text-base font-mono font-extrabold" />
+            </div>
+            <div>
+              <label class="block text-center text-[11px] font-bold text-slate-500 mb-1">L5</label>
+              <input type="number" step="any" inputmode="decimal" id="cam_l5" oninput="recalcCamada()" placeholder="0" class="sgq-input w-full rounded-xl px-1.5 py-2.5 text-center text-sm sm:text-base font-mono font-extrabold" />
+            </div>
+          </div>
+
+          <!-- Resumo Automático de Cálculo -->
+          <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-200 text-center">
+            <div class="bg-white rounded-xl p-2 border border-slate-200">
+              <div class="text-[10px] font-bold uppercase text-slate-500">Média (µm)</div>
+              <div id="cam_media" class="text-sm sm:text-base font-mono font-extrabold text-slate-900">—</div>
+            </div>
+            <div class="bg-white rounded-xl p-2 border border-slate-200">
+              <div class="text-[10px] font-bold uppercase text-slate-500">Menor (µm)</div>
+              <div id="cam_menor" class="text-sm sm:text-base font-mono font-extrabold text-slate-900">—</div>
+            </div>
+            <div class="bg-white rounded-xl p-2 border border-slate-200">
+              <div class="text-[10px] font-bold uppercase text-slate-500">Maior (µm)</div>
+              <div id="cam_maior" class="text-sm sm:text-base font-mono font-extrabold text-slate-900">—</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Encontrado / Ação Camada -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Encontrado (Não Conformidade)</label>
+            <input type="text" id="cam_encontrado" placeholder="Preencher se houver desvio de camada" class="sgq-input w-full rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Ação / Disposição</label>
+            <input type="text" id="cam_acao" placeholder="Ex.: Liberado / Aplicar demão de reforço" class="sgq-input w-full rounded-xl px-3 py-2 text-sm" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- BLOCO 2: INSPEÇÃO VISUAL DE PINTURA — RQ-INS-02 -->
+    <!-- ===================================================================== -->
+    <section id="sec-visual-pintura" class="sgq-card rounded-2xl p-4 sm:p-5 scroll-mt-28 border-l-4 border-l-cyan-600">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2.5 py-1 rounded-lg bg-cyan-100 text-cyan-800 font-mono font-extrabold text-xs">
+            RQ-INS-02
+          </span>
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">2. Inspeção Visual de Pintura</h2>
+            <p class="text-[11px] text-slate-500">Iluminação ≥ 500 lux a ~1 m • Aderência ABNT NBR 11003</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <span id="badge_vp_res" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-extrabold text-xs">
+            AGUARDANDO
+          </span>
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-300">
+            <input type="checkbox" id="enable_vp" checked onchange="toggleSection('vp')" class="w-4 h-4 accent-blue-700 rounded" />
+            <span class="text-xs font-bold text-slate-800">Incluir</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="body_vp" class="space-y-3">
+        <div class="flex items-center justify-between bg-cyan-50/70 border border-cyan-200 rounded-xl px-3 py-2">
+          <span class="text-xs font-semibold text-cyan-950">Marque <b>C</b> (Conforme), <b>NC</b> (Não Conforme) ou <b>NA</b>:</span>
+          <button type="button" onclick="markAllChecklist('vp', 'C')" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-extrabold shadow-xs transition shrink-0">
+            <i class="fa-solid fa-check-double mr-1"></i> Tudo C
+          </button>
+        </div>
+
+        <div id="vp_checklist_container" class="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden bg-white">
+          <!-- Renderizado via JS -->
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Encontrado (Não Conformidade)</label>
+            <input type="text" id="vp_encontrado" placeholder="Ex.: Escorrimento na lateral direita" class="sgq-input w-full rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Ação / Disposição</label>
+            <input type="text" id="vp_acao" placeholder="Ex.: Lixar e repintar / Orientação" class="sgq-input w-full rounded-xl px-3 py-2 text-sm" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- BLOCO 3: INSPEÇÃO VISUAL DE SOLDA — RQ-INS-03 -->
+    <!-- ===================================================================== -->
+    <section id="sec-visual-solda" class="sgq-card rounded-2xl p-4 sm:p-5 scroll-mt-28 border-l-4 border-l-orange-500">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2.5 py-1 rounded-lg bg-orange-100 text-orange-800 font-mono font-extrabold text-xs">
+            RQ-INS-03
+          </span>
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">3. Inspeção Visual de Solda</h2>
+            <p class="text-[11px] text-slate-500">100% dos cordões antes da pintura • ISO 5817 / AWS D1.1</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <span id="badge_vs_res" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-extrabold text-xs">
+            AGUARDANDO
+          </span>
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-300">
+            <input type="checkbox" id="enable_vs" checked onchange="toggleSection('vs')" class="w-4 h-4 accent-blue-700 rounded" />
+            <span class="text-xs font-bold text-slate-800">Incluir</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="body_vs" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Processo de Soldagem</label>
+            <select id="vs_processo" class="sgq-input w-full rounded-xl px-3 py-2.5 text-sm font-semibold">
+              <option value="MIG/MAG">MIG/MAG</option>
+              <option value="TIG">TIG</option>
+              <option value="Eletrodo Revestido">Eletrodo Revestido (SMAW)</option>
+              <option value="Arame Tubular">Arame Tubular (FCAW)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Soldador (Sinete)</label>
+            <input type="text" id="vs_soldador" placeholder="Ex.: S-07" class="sgq-input w-full rounded-xl px-3 py-2.5 text-sm font-mono font-bold" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between bg-orange-50/80 border border-orange-200 rounded-xl px-3 py-2">
+          <span class="text-xs font-semibold text-orange-950">Descontinuidades (<b>C</b> / <b>NC</b> / <b>NA</b>):</span>
+          <button type="button" onclick="markAllChecklist('vs', 'C')" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-extrabold shadow-xs transition shrink-0">
+            <i class="fa-solid fa-check-double mr-1"></i> Tudo C
+          </button>
+        </div>
+
+        <div id="vs_checklist_container" class="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden bg-white">
+          <!-- Renderizado via JS -->
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Encontrado (Não Conformidade)</label>
+            <input type="text" id="vs_encontrado" placeholder="Ex.: Mordedura na junta J3 / respingos" class="sgq-input w-full rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Ação / Disposição</label>
+            <input type="text" id="vs_acao" placeholder="Ex.: Reparar cordão e remover respingos" class="sgq-input w-full rounded-xl px-3 py-2 text-sm" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- BLOCO 4: REGISTROS SALVOS NO APARELHO & CÓDIGO GOOGLE SITES -->
+    <!-- ===================================================================== -->
+    <section id="sec-historico" class="sgq-card rounded-2xl p-4 sm:p-5 scroll-mt-28">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900">
+            <i class="fa-solid fa-database text-blue-600 mr-1.5"></i> Registros Salvos no Aparelho
+          </h2>
+          <p class="text-xs text-slate-500">Prontos para exportar na planilha oficial SGQ (4 abas formatadas)</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 no-print">
+          <button type="button" onclick="copyFullHtmlToClipboard()" class="px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition" title="Copiar HTML completo para colar no Google Sites">
+            <i class="fa-solid fa-code mr-1"></i> Copiar HTML (Sites)
+          </button>
+          <button type="button" onclick="exportToExcel()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-xs transition">
+            <i class="fa-solid fa-file-excel mr-1"></i> Baixar Excel (.xlsx)
+          </button>
+        </div>
+      </div>
+
+      <div id="savedRecordsList" class="space-y-2.5">
+        <!-- Renderizado via JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Barra Inferior Fixa de Salvamento Rápido -->
+  <footer class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-300 shadow-[0_-4px_12px_rgba(15,23,42,0.08)] no-print">
+    <div class="max-w-4xl mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+      <button type="button" onclick="saveInspection(true)" class="flex-1 py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-1.5 shadow-xs">
+        <i class="fa-solid fa-copy text-blue-300"></i>
+        <span>Salvar &amp; Próxima Peça (Mesma OP)</span>
+      </button>
+      <button type="button" onclick="saveInspection(false)" class="flex-1 py-3 px-3 rounded-xl bg-blue-700 hover:bg-blue-600 text-white text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-1.5 shadow-sm">
+        <i class="fa-solid fa-floppy-disk"></i>
+        <span>Salvar Registro Completo</span>
+      </button>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 0. CONTROLE DE TELA CHEIA & STORAGE SEGURO (COMPATÍVEL COM GOOGLE SITES)
+    // =========================================================================
+    function toggleFullScreen() {
+      const docEl = document.documentElement;
+      const isFs = document.fullscreenElement || document.webkitFullscreenElement;
+
+      if (!isFs) {
+        const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+        if (req) {
+          Promise.resolve(req.call(docEl)).catch(() => {
+            showToast('O Google Sites bloqueia tela cheia dentro do quadro. Pressione F11 no PC ou adicione à Tela Inicial no celular.', 'info');
+          });
+        } else {
+          showToast('No iPhone, toque em Compartilhar e depois em "Adicionar à Tela de Início".', 'info');
+        }
+      } else {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) exit.call(document);
+      }
+    }
+
+    function updateFullScreenIcon() {
+      const icon = document.getElementById('iconFullScreen');
+      if (!icon) return;
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      icon.className = isFs ? 'fa-solid fa-compress' : 'fa-solid fa-expand';
+    }
+
+    document.addEventListener('fullscreenchange', updateFullScreenIcon);
+    document.addEventListener('webkitfullscreenchange', updateFullScreenIcon);
+
+    const memoryFallback = {};
+    const safeStorage = {
+      get(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (e) {
+          return memoryFallback[key] || null;
+        }
+      },
+      set(key, val) {
+        try {
+          window.localStorage.setItem(key, val);
+        } catch (e) {
+          memoryFallback[key] = val;
+        }
+      },
+      remove(key) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch (e) {
+          delete memoryFallback[key];
+        }
+      }
+    };
+
+    // =========================================================================
+    // 1. ESPECIFICAÇÕES TÉCNICAS E CHECKLISTS (OFICIAIS SGQ)
+    // =========================================================================
+    const PAINT_SPECS = {
+      "Realthane 577 DF": { min: 20, max: 150 },
+      "Realux 14 Primer": { min: 20, max: 150 },
+      "Realux 27 DF": { min: 20, max: 150 },
+      "Realterm 26 DF": { min: 20, max: 150 },
+      "Especificação Cliente": { min: 40, max: 300 }
+    };
+
+    const VP_ITEMS = [
+      { id: "escorrimento", label: "Escorrimento" },
+      { id: "casca_laranja", label: "Casca de laranja" },
+      { id: "bolhas", label: "Bolhas / Crateras" },
+      { id: "falha_cobertura", label: "Falha de cobertura" },
+      { id: "contaminacao", label: "Contaminação / Inclusões" },
+      { id: "riscos", label: "Riscos / Danos" },
+      { id: "tonalidade", label: "Tonalidade / Brilho" },
+      { id: "aderencia", label: "Aderência (fita NBR 11003)" }
+    ];
+
+    const VS_ITEMS = [
+      { id: "trincas", label: "Trincas" },
+      { id: "porosidade", label: "Porosidade" },
+      { id: "mordedura", label: "Mordedura" },
+      { id: "falta_fusao", label: "Falta de fusão / penetração" },
+      { id: "sobreposicao", label: "Sobreposição" },
+      { id: "respingos", label: "Respingos" },
+      { id: "escoria", label: "Escória" },
+      { id: "dimensao_cordao", label: "Dimensão / perna do cordão" },
+      { id: "acabamento_geom", label: "Acabamento / Geometria" }
+    ];
+
+    const STORAGE_DRAFT_KEY = "sgq_unified_draft_v2";
+    const STORAGE_RECORDS_KEY = "sgq_unified_records_v2";
+    const STORAGE_PREFS_KEY = "sgq_unified_prefs_v2";
+
+    let state = {
+      vp: {},
+      vs: {}
+    };
+    let savedRecords = [];
+    let allowExit = false;
+    let actionCallback = null;
+
+    function syncCompanyNameTitle() {
+      const companyEl = document.getElementById("company_name");
+      const name = companyEl ? companyEl.value.trim() : "";
+      document.title = name
+        ? `Registros de Inspeção — Pintura & Solda | ${name}`
+        : "Registros de Inspeção — Pintura & Solda (SGQ Mobile)";
+      savePrefs();
+    }
+
+    function savePrefs() {
+      const companyName = (document.getElementById("company_name")?.value || "").trim();
+      const responsavel = (document.getElementById("common_responsavel")?.value || "").trim();
+      const medidor = (document.getElementById("cam_medidor")?.value || "").trim();
+      safeStorage.set(STORAGE_PREFS_KEY, JSON.stringify({
+        companyName,
+        responsavel,
+        medidor
+      }));
+    }
+
+    // =========================================================================
+    // 2. PROTEÇÃO CONTRA FECHAMENTO ACIDENTAL DA PÁGINA (MOBILE & DESKTOP)
+    // =========================================================================
+    function initExitProtection() {
+      try {
+        window.history.pushState({ sgqProtected: true }, "", window.location.href);
+      } catch (e) {}
+
+      window.addEventListener("popstate", function () {
+        if (allowExit) return;
+        try {
+          window.history.pushState({ sgqProtected: true }, "", window.location.href);
+        } catch (e) {}
+        openExitGuardModal();
+      });
+
+      window.addEventListener("beforeunload", function (e) {
+        if (allowExit) return;
+        if (hasActiveInput() || savedRecords.length > 0) {
+          e.preventDefault();
+          e.returnValue = "Existem dados de inspeção na tela. Deseja realmente sair?";
+          return e.returnValue;
+        }
+      });
+
+      document.getElementById("exitStayBtn").addEventListener("click", function () {
+        document.getElementById("exitGuardModal").classList.add("hidden");
+        document.getElementById("exitGuardModal").classList.remove("flex");
+      });
+
+      document.getElementById("exitLeaveBtn").addEventListener("click", function () {
+        allowExit = true;
+        document.getElementById("exitGuardModal").classList.add("hidden");
+        document.getElementById("exitGuardModal").classList.remove("flex");
+        window.history.back();
+      });
+    }
+
+    function openExitGuardModal() {
+      const op = document.getElementById("common_op").value.trim();
+      const peca = document.getElementById("common_peca").value.trim();
+      const summaryEl = document.getElementById("exitUnsavedSummary");
+      let info = [];
+      if (op || peca) info.push(`Em edição: OP ${op || "—"} • Peça ${peca || "—"}`);
+      info.push(`Registros salvos na sessão: ${savedRecords.length}`);
+      summaryEl.textContent = info.join(" | ");
+
+      const modal = document.getElementById("exitGuardModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function hasActiveInput() {
+      const fields = ["common_op", "common_cliente", "common_peca", "cam_l1", "cam_l2", "cam_l3", "cam_l4", "cam_l5"];
+      const hasField = fields.some(id => (document.getElementById(id)?.value || "").trim() !== "");
+      const hasChecks = Object.keys(state.vp).length > 0 || Object.keys(state.vs).length > 0;
+      return hasField || hasChecks;
+    }
+
+    // =========================================================================
+    // 3. RENDERIZAÇÃO DOS CHECKLISTS TÁTEIS (C / NC / NA)
+    // =========================================================================
+    function renderChecklists() {
+      renderChecklistGroup("vp", VP_ITEMS, "vp_checklist_container");
+      renderChecklistGroup("vs", VS_ITEMS, "vs_checklist_container");
+    }
+
+    function renderChecklistGroup(group, items, containerId) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = items.map((item, idx) => {
+        const val = state[group][item.id] || "";
+        return `
+          <div class="flex items-center justify-between gap-2 px-3 py-2.5 ${idx % 2 === 1 ? 'bg-slate-50/60' : 'bg-white'}">
+            <span class="text-xs sm:text-sm font-semibold text-slate-800 leading-tight pr-1">
+              <span class="text-slate-400 font-mono text-[11px] mr-1">${idx + 1}.</span>${item.label}
+            </span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="setCheckValue('${group}', '${item.id}', 'C')" class="tri-btn ${val === 'C' ? 'active-C' : ''}">C</button>
+              <button type="button" onclick="setCheckValue('${group}', '${item.id}', 'NC')" class="tri-btn ${val === 'NC' ? 'active-NC' : ''}">NC</button>
+              <button type="button" onclick="setCheckValue('${group}', '${item.id}', 'NA')" class="tri-btn ${val === 'NA' ? 'active-NA' : ''}">NA</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function setCheckValue(group, itemId, value) {
+      if (state[group][itemId] === value) {
+        delete state[group][itemId];
+      } else {
+        state[group][itemId] = value;
+      }
+      renderChecklists();
+      recalcChecklistResult(group);
+      saveDraft();
+    }
+
+    function markAllChecklist(group, value) {
+      const items = group === "vp" ? VP_ITEMS : VS_ITEMS;
+      items.forEach(item => {
+        state[group][item.id] = value;
+      });
+      renderChecklists();
+      recalcChecklistResult(group);
+      saveDraft();
+      showToast(`Todos os itens de ${group === 'vp' ? 'Visual Pintura' : 'Visual Solda'} marcados como ${value}.`, "success");
+    }
+
+    function recalcChecklistResult(group) {
+      const items = group === "vp" ? VP_ITEMS : VS_ITEMS;
+      const badge = document.getElementById(`badge_${group}_res`);
+      const values = items.map(i => state[group][i.id]).filter(Boolean);
+
+      if (values.length === 0) {
+        badge.className = "px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-extrabold text-xs";
+        badge.textContent = "AGUARDANDO";
+        return "PENDENTE";
+      }
+      if (values.includes("NC")) {
+        badge.className = "px-2.5 py-1 rounded-lg bg-red-600 text-white font-extrabold text-xs shadow-xs";
+        badge.textContent = "REPROVADO";
+        return "REPROVADO";
+      }
+      if (values.length < items.length) {
+        badge.className = "px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-extrabold text-xs";
+        badge.textContent = `PARCIAL (${values.length}/${items.length})`;
+        return "PARCIAL";
+      }
+      badge.className = "px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-extrabold text-xs shadow-xs";
+      badge.textContent = "APROVADO";
+      return "APROVADO";
+    }
+
+    // =========================================================================
+    // 4. CÁLCULO DE CAMADA DE PINTURA (ESPESSURA SECA - RQ-INS-01)
+    // =========================================================================
+    function applyPaintSpec() {
+      const tinta = document.getElementById("cam_tinta").value;
+      const demaos = parseInt(document.getElementById("cam_demaos").value, 10) || 1;
+      const spec = PAINT_SPECS[tinta];
+      if (spec && tinta !== "Especificação Cliente") {
+        document.getElementById("cam_esp_min").value = spec.min * demaos;
+        document.getElementById("cam_esp_max").value = spec.max * demaos;
+      }
+      recalcCamada();
+      saveDraft();
+    }
+
+    function recalcCamada() {
+      const espMin = parseFloat(document.getElementById("cam_esp_min").value);
+      const espMax = parseFloat(document.getElementById("cam_esp_max").value);
+      const readings = ["cam_l1", "cam_l2", "cam_l3", "cam_l4", "cam_l5"]
+        .map(id => parseFloat(document.getElementById(id).value))
+        .filter(v => !isNaN(v));
+
+      const mediaEl = document.getElementById("cam_media");
+      const menorEl = document.getElementById("cam_menor");
+      const maiorEl = document.getElementById("cam_maior");
+      const badge = document.getElementById("badge_camada_res");
+
+      if (readings.length === 0) {
+        mediaEl.textContent = "—";
+        menorEl.textContent = "—";
+        maiorEl.textContent = "—";
+        badge.className = "px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-extrabold text-xs";
+        badge.textContent = "AGUARDANDO";
+        return { media: "", menor: "", maior: "", resultado: "PENDENTE" };
+      }
+
+      const sum = readings.reduce((a, b) => a + b, 0);
+      const media = Math.round(sum / readings.length);
+      const menor = Math.min(...readings);
+      const maior = Math.max(...readings);
+
+      mediaEl.textContent = media;
+      menorEl.textContent = menor;
+      maiorEl.textContent = maior;
+
+      const outOfRange = readings.some(v => (!isNaN(espMin) && v < espMin) || (!isNaN(espMax) && v > espMax));
+      if (outOfRange) {
+        badge.className = "px-2.5 py-1 rounded-lg bg-red-600 text-white font-extrabold text-xs shadow-xs";
+        badge.textContent = "REPROVADO";
+        return { media, menor, maior, resultado: "REPROVADO" };
+      }
+      if (readings.length < 5) {
+        badge.className = "px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-extrabold text-xs";
+        badge.textContent = `${readings.length}/5 LEITURAS`;
+        return { media, menor, maior, resultado: "PARCIAL" };
+      }
+      badge.className = "px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-extrabold text-xs shadow-xs";
+      badge.textContent = "APROVADO";
+      return { media, menor, maior, resultado: "APROVADO" };
+    }
+
+    function toggleSection(key) {
+      const enabled = document.getElementById(`enable_${key}`).checked;
+      const body = document.getElementById(`body_${key}`);
+      if (enabled) {
+        body.classList.remove("section-disabled");
+      } else {
+        body.classList.add("section-disabled");
+      }
+      saveDraft();
+    }
+
+    // =========================================================================
+    // 5. SALVAMENTO UNIFICADO & AUTO-SAVE (LOCALSTORAGE)
+    // =========================================================================
+    function formatDateBR(isoDate) {
+      if (!isoDate) return "";
+      const parts = isoDate.split("-");
+      if (parts.length !== 3) return isoDate;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function getTodayISO() {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      return new Date(now - offset).toISOString().split("T")[0];
+    }
+
+    function saveInspection(keepOrderContext) {
+      const dataISO = document.getElementById("common_data").value;
+      const op = document.getElementById("common_op").value.trim();
+      const cliente = document.getElementById("common_cliente").value.trim();
+      const peca = document.getElementById("common_peca").value.trim();
+      const cor = document.getElementById("common_cor").value.trim();
+      const responsavel = document.getElementById("common_responsavel").value.trim();
+      const empresa = document.getElementById("company_name").value.trim();
+
+      if (!op || !peca) {
+        showToast("Preencha pelo menos a OP e a Peça / Item antes de salvar.", "error");
+        document.getElementById(!op ? "common_op" : "common_peca").focus();
+        return;
+      }
+
+      const incCamada = document.getElementById("enable_camada").checked;
+      const incVp = document.getElementById("enable_vp").checked;
+      const incVs = document.getElementById("enable_vs").checked;
+
+      if (!incCamada && !incVp && !incVs) {
+        showToast("Ative pelo menos uma das 3 inspeções para salvar.", "error");
+        return;
+      }
+
+      savePrefs();
+
+      const camCalc = recalcCamada();
+      const vpRes = recalcChecklistResult("vp");
+      const vsRes = recalcChecklistResult("vs");
+
+      const record = {
+        id: Date.now(),
+        timestamp: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+        empresa,
+        data: formatDateBR(dataISO),
+        op,
+        cliente,
+        peca,
+        cor,
+        responsavel,
+        camada: incCamada ? {
+          etapa: document.getElementById("cam_etapa").value,
+          tinta: document.getElementById("cam_tinta").value,
+          demaos: document.getElementById("cam_demaos").value,
+          espMin: document.getElementById("cam_esp_min").value,
+          espMax: document.getElementById("cam_esp_max").value,
+          l1: document.getElementById("cam_l1").value,
+          l2: document.getElementById("cam_l2").value,
+          l3: document.getElementById("cam_l3").value,
+          l4: document.getElementById("cam_l4").value,
+          l5: document.getElementById("cam_l5").value,
+          media: camCalc.media,
+          menor: camCalc.menor,
+          maior: camCalc.maior,
+          resultado: camCalc.resultado,
+          encontrado: document.getElementById("cam_encontrado").value.trim(),
+          acao: document.getElementById("cam_acao").value.trim(),
+          medidor: document.getElementById("cam_medidor").value.trim()
+        } : null,
+        visualPintura: incVp ? {
+          itens: { ...state.vp },
+          resultado: vpRes,
+          encontrado: document.getElementById("vp_encontrado").value.trim(),
+          acao: document.getElementById("vp_acao").value.trim()
+        } : null,
+        visualSolda: incVs ? {
+          processo: document.getElementById("vs_processo").value,
+          soldador: document.getElementById("vs_soldador").value.trim(),
+          itens: { ...state.vs },
+          resultado: vsRes,
+          encontrado: document.getElementById("vs_encontrado").value.trim(),
+          acao: document.getElementById("vs_acao").value.trim()
+        } : null
+      };
+
+      savedRecords.unshift(record);
+      safeStorage.set(STORAGE_RECORDS_KEY, JSON.stringify(savedRecords));
+      renderSavedRecords();
+
+      clearMeasurementsOnly(keepOrderContext);
+      saveDraft();
+
+      showToast(
+        keepOrderContext
+          ? `Peça "${peca}" salva! OP ${op} e Cliente mantidos para a próxima peça.`
+          : `Registro completo da OP ${op} (${peca}) salvo com sucesso!`,
+        "success"
+      );
+    }
+
+    function clearMeasurementsOnly(keepOrderContext) {
+      if (!keepOrderContext) {
+        document.getElementById("common_op").value = "";
+        document.getElementById("common_cliente").value = "";
+        document.getElementById("common_cor").value = "";
+      }
+      document.getElementById("common_peca").value = "";
+
+      ["cam_l1", "cam_l2", "cam_l3", "cam_l4", "cam_l5", "cam_encontrado", "cam_acao",
+        "vp_encontrado", "vp_acao", "vs_encontrado", "vs_acao"].forEach(id => {
+        document.getElementById(id).value = "";
+      });
+
+      state.vp = {};
+      state.vs = {};
+      renderChecklists();
+      recalcCamada();
+      recalcChecklistResult("vp");
+      recalcChecklistResult("vs");
+    }
+
+    function confirmClearDraft() {
+      openActionConfirm(
+        "Limpar Formulário Atual",
+        "Deseja apagar todos os campos preenchidos na tela atual? Os registros já salvos no histórico não serão afetados.",
+        function () {
+          clearMeasurementsOnly(false);
+          safeStorage.remove(STORAGE_DRAFT_KEY);
+          showToast("Campos da tela limpos.", "info");
+        }
+      );
+    }
+
+    function deleteSavedRecord(id) {
+      openActionConfirm(
+        "Excluir Registro Salvo",
+        "Deseja remover este registro da lista salva neste aparelho?",
+        function () {
+          savedRecords = savedRecords.filter(r => r.id !== id);
+          safeStorage.set(STORAGE_RECORDS_KEY, JSON.stringify(savedRecords));
+          renderSavedRecords();
+          showToast("Registro excluído.", "info");
+        }
+      );
+    }
+
+    function renderSavedRecords() {
+      document.getElementById("headerSavedCount").textContent = savedRecords.length;
+      document.getElementById("navSavedCount").textContent = savedRecords.length;
+
+      const list = document.getElementById("savedRecordsList");
+      if (savedRecords.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-6 px-4 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-xs text-slate-500">
+            Nenhum registro salvo ainda. Preencha acima e toque em <b>Salvar Registro Completo</b>.
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = savedRecords.map(rec => {
+        const badges = [];
+        if (rec.camada) {
+          const c = rec.camada.resultado === "APROVADO" ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800";
+          badges.push(`<span class="px-2 py-0.5 rounded-md ${c} font-bold text-[11px]">Camada: ${rec.camada.resultado} (${rec.camada.media || '-'} µm)</span>`);
+        }
+        if (rec.visualPintura) {
+          const c = rec.visualPintura.resultado === "APROVADO" ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800";
+          badges.push(`<span class="px-2 py-0.5 rounded-md ${c} font-bold text-[11px]">Visual Pint.: ${rec.visualPintura.resultado}</span>`);
+        }
+        if (rec.visualSolda) {
+          const c = rec.visualSolda.resultado === "APROVADO" ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800";
+          badges.push(`<span class="px-2 py-0.5 rounded-md ${c} font-bold text-[11px]">Solda: ${rec.visualSolda.resultado}</span>`);
+        }
+
+        return `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-start justify-between gap-3">
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-extrabold text-slate-900">
+                <span class="font-mono text-blue-700">OP ${rec.op}</span>
+                <span>•</span>
+                <span>${rec.peca}</span>
+                <span class="text-xs font-medium text-slate-500">(${rec.cliente || 'Sem cliente'})</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${badges.join("")}
+              </div>
+              <div class="text-[11px] text-slate-500">
+                ${rec.data} às ${rec.timestamp} • Resp.: ${rec.responsavel || '—'}
+              </div>
+            </div>
+            <button type="button" onclick="deleteSavedRecord(${rec.id})" class="p-2 text-slate-400 hover:text-red-600 transition shrink-0" title="Excluir registro">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // =========================================================================
+    // 6. RASCUNHO AUTOMÁTICO (AUTO-SAVE)
+    // =========================================================================
+    const DRAFT_INPUT_IDS = [
+      "common_data", "common_op", "common_cliente", "common_peca", "common_cor", "common_responsavel",
+      "enable_camada", "cam_etapa", "cam_tinta", "cam_demaos", "cam_medidor", "cam_esp_min", "cam_esp_max",
+      "cam_l1", "cam_l2", "cam_l3", "cam_l4", "cam_l5", "cam_encontrado", "cam_acao",
+      "enable_vp", "vp_encontrado", "vp_acao",
+      "enable_vs", "vs_processo", "vs_soldador", "vs_encontrado", "vs_acao"
+    ];
+
+    function saveDraft() {
+      const inputs = {};
+      DRAFT_INPUT_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        inputs[id] = el.type === "checkbox" ? el.checked : el.value;
+      });
+      safeStorage.set(STORAGE_DRAFT_KEY, JSON.stringify({
+        inputs,
+        state
+      }));
+    }
+
+    function loadSavedData() {
+      // Carrega registros salvos (com migração transparente se existirem registros anteriores)
+      try {
+        const rawRecs = safeStorage.get(STORAGE_RECORDS_KEY) || safeStorage.get("sgq_rocha_unified_records_v2");
+        if (rawRecs) savedRecords = JSON.parse(rawRecs);
+      } catch (e) {}
+
+      // Carrega preferências
+      let prefs = {};
+      try {
+        prefs = JSON.parse(safeStorage.get(STORAGE_PREFS_KEY) || safeStorage.get("sgq_rocha_unified_prefs_v2") || "{}");
+      } catch (e) {}
+
+      // Carrega rascunho em andamento
+      let restored = false;
+      try {
+        const rawDraft = safeStorage.get(STORAGE_DRAFT_KEY) || safeStorage.get("sgq_rocha_unified_draft_v2");
+        if (rawDraft) {
+          const parsed = JSON.parse(rawDraft);
+          if (parsed.inputs) {
+            DRAFT_INPUT_IDS.forEach(id => {
+              const el = document.getElementById(id);
+              if (!el || parsed.inputs[id] === undefined) return;
+              if (el.type === "checkbox") {
+                el.checked = parsed.inputs[id];
+              } else {
+                el.value = parsed.inputs[id];
+              }
+            });
+          }
+          if (parsed.state) {
+            state = parsed.state;
+          }
+          restored = true;
+        }
+      } catch (e) {}
+
+      if (prefs.companyName) {
+        document.getElementById("company_name").value = prefs.companyName;
+        syncCompanyNameTitle();
+      }
+      if (!document.getElementById("common_data").value) {
+        document.getElementById("common_data").value = getTodayISO();
+      }
+      if (!document.getElementById("common_responsavel").value && prefs.responsavel) {
+        document.getElementById("common_responsavel").value = prefs.responsavel;
+      }
+      if (!document.getElementById("cam_medidor").value && prefs.medidor) {
+        document.getElementById("cam_medidor").value = prefs.medidor;
+      }
+
+      ["camada", "vp", "vs"].forEach(toggleSection);
+      renderChecklists();
+      recalcCamada();
+      recalcChecklistResult("vp");
+      recalcChecklistResult("vs");
+      renderSavedRecords();
+
+      // Listener para nome da empresa editável no cabeçalho
+      const companyInput = document.getElementById("company_name");
+      if (companyInput) {
+        companyInput.addEventListener("input", syncCompanyNameTitle);
+        companyInput.addEventListener("change", syncCompanyNameTitle);
+      }
+
+      // Liga listeners de auto-save em todos os inputs
+      DRAFT_INPUT_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener("input", saveDraft);
+          el.addEventListener("change", saveDraft);
+        }
+      });
+
+      if (restored && hasActiveInput()) {
+        showToast("Rascunho anterior restaurado automaticamente.", "info");
+      }
+    }
+
+    // =========================================================================
+    // 7. EXPORTAÇÃO EXCEL (.XLSX) NO LAYOUT OFICIAL SGQ (4 ABAS FORMATADAS)
+    // =========================================================================
+    function colLetter(idx) {
+      let s = "";
+      let n = idx + 1;
+      while (n > 0) {
+        const m = (n - 1) % 26;
+        s = String.fromCharCode(65 + m) + s;
+        n = Math.floor((n - 1) / 26);
+      }
+      return s;
+    }
+
+    function setStyledCell(ws, r, c, value, style, formula) {
+      const ref = colLetter(c) + (r + 1);
+      const cell = { v: value === undefined || value === null ? "" : value };
+      if (formula) {
+        cell.f = formula;
+        cell.t = typeof value === "number" ? "n" : "s";
+      } else if (typeof value === "number" && !isNaN(value)) {
+        cell.t = "n";
+      } else {
+        cell.t = "s";
+      }
+      if (style) cell.s = style;
+      ws[ref] = cell;
+    }
+
+    function exportToExcel() {
+      if (savedRecords.length === 0) {
+        showToast("Salve pelo menos um registro antes de exportar o Excel.", "error");
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+      const currentCompany = (document.getElementById("company_name")?.value || "").trim();
+      const todayBR = formatDateBR(getTodayISO());
+
+      // Estilos oficiais SGQ (idênticos ao modelo de referência)
+      const THIN_BORDER = {
+        top: { style: "thin", color: { rgb: "BFBFBF" } },
+        bottom: { style: "thin", color: { rgb: "BFBFBF" } },
+        left: { style: "thin", color: { rgb: "BFBFBF" } },
+        right: { style: "thin", color: { rgb: "BFBFBF" } }
+      };
+      const HEADER_BORDER = {
+        top: { style: "thin", color: { rgb: "1F3864" } },
+        bottom: { style: "thin", color: { rgb: "1F3864" } },
+        left: { style: "thin", color: { rgb: "44546A" } },
+        right: { style: "thin", color: { rgb: "44546A" } }
+      };
+      const SECTION_BORDER = {
+        top: { style: "thin", color: { rgb: "8EA9DB" } },
+        bottom: { style: "thin", color: { rgb: "8EA9DB" } },
+        left: { style: "thin", color: { rgb: "8EA9DB" } },
+        right: { style: "thin", color: { rgb: "8EA9DB" } }
+      };
+
+      const S_TITLE = {
+        font: { name: "Calibri", sz: 13, bold: true, color: { rgb: "FFFFFF" } },
+        fill: { fgColor: { rgb: "1F3864" } },
+        alignment: { horizontal: "center", vertical: "center" }
+      };
+      const S_META_LBL = {
+        font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "000000" } },
+        fill: { fgColor: { rgb: "FFFFFF" } },
+        alignment: { horizontal: "left", vertical: "center" },
+        border: THIN_BORDER
+      };
+      const S_META_VAL = {
+        font: { name: "Calibri", sz: 10, bold: false, color: { rgb: "000000" } },
+        fill: { fgColor: { rgb: "FFFFFF" } },
+        alignment: { horizontal: "left", vertical: "center" },
+        border: THIN_BORDER
+      };
+      const S_GROUP = {
+        font: { name: "Calibri", sz: 9, bold: true, color: { rgb: "1F3864" } },
+        fill: { fgColor: { rgb: "D9E1F2" } },
+        alignment: { horizontal: "center", vertical: "center", wrapText: true },
+        border: SECTION_BORDER
+      };
+      const S_TH = {
+        font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "FFFFFF" } },
+        fill: { fgColor: { rgb: "1F3864" } },
+        alignment: { horizontal: "center", vertical: "center", wrapText: true },
+        border: HEADER_BORDER
+      };
+      const S_TD_CENTER = {
+        font: { name: "Calibri", sz: 10, color: { rgb: "000000" } },
+        fill: { fgColor: { rgb: "FFFFFF" } },
+        alignment: { horizontal: "center", vertical: "center" },
+        border: THIN_BORDER
+      };
+      const S_TD_LEFT = {
+        font: { name: "Calibri", sz: 10, color: { rgb: "000000" } },
+        fill: { fgColor: { rgb: "FFFFFF" } },
+        alignment: { horizontal: "left", vertical: "center", wrapText: true },
+        border: THIN_BORDER
+      };
+      const S_TD_GREEN = {
+        font: { name: "Calibri", sz: 10, bold: false, color: { rgb: "000000" } },
+        fill: { fgColor: { rgb: "E2EFDA" } },
+        alignment: { horizontal: "center", vertical: "center" },
+        border: THIN_BORDER
+      };
+      const S_TD_RES_OK = {
+        font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "15803D" } },
+        fill: { fgColor: { rgb: "E2EFDA" } },
+        alignment: { horizontal: "center", vertical: "center" },
+        border: THIN_BORDER
+      };
+      const S_TD_RES_NOK = {
+        font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "B91C1C" } },
+        fill: { fgColor: { rgb: "FEE2E2" } },
+        alignment: { horizontal: "center", vertical: "center" },
+        border: THIN_BORDER
+      };
+      const S_FOOTER_BOLD = {
+        font: { name: "Calibri", sz: 9, bold: true, color: { rgb: "1F3864" } },
+        alignment: { horizontal: "left", vertical: "center" }
+      };
+      const S_FOOTER_TEXT = {
+        font: { name: "Calibri", sz: 9, color: { rgb: "334155" } },
+        alignment: { horizontal: "left", vertical: "center" }
+      };
+
+      const orderedRecords = savedRecords.slice().reverse();
+
+      function buildInspectionSheet({ title, code, totalCols, groups, headers, greenCols, resColIdx, rowsData, colWidths }) {
+        const ws = {};
+        const merges = [];
+
+        // Linha 1: Banner Título Principal
+        for (let c = 0; c < totalCols; c++) {
+          setStyledCell(ws, 0, c, c === 0 ? title : "", S_TITLE);
+        }
+        merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } });
+
+        // Linha 2: Empresa | Código | Revisão | Data rev.
+        for (let c = 0; c < totalCols; c++) {
+          setStyledCell(ws, 1, c, "", S_META_VAL);
+        }
+        setStyledCell(ws, 1, 0, "Empresa:", S_META_LBL);
+        setStyledCell(ws, 1, 1, currentCompany, S_META_VAL);
+        merges.push({ s: { r: 1, c: 1 }, e: { r: 1, c: 2 } });
+        setStyledCell(ws, 1, 3, "Código:", S_META_LBL);
+        setStyledCell(ws, 1, 4, code, S_META_VAL);
+        merges.push({ s: { r: 1, c: 4 }, e: { r: 1, c: 6 } });
+        setStyledCell(ws, 1, 7, "Revisão:", S_META_LBL);
+        setStyledCell(ws, 1, 8, "00", S_META_VAL);
+        setStyledCell(ws, 1, 9, "Data rev.:", S_META_LBL);
+        setStyledCell(ws, 1, 10, todayBR, S_META_VAL);
+        if (totalCols - 1 > 10) {
+          merges.push({ s: { r: 1, c: 10 }, e: { r: 1, c: totalCols - 1 } });
+        }
+
+        // Linha 3: Separação em Partes (Grupos)
+        groups.forEach(g => {
+          for (let c = g.start; c <= g.end; c++) {
+            setStyledCell(ws, 2, c, c === g.start ? g.label : "", S_GROUP);
+          }
+          if (g.end > g.start) {
+            merges.push({ s: { r: 2, c: g.start }, e: { r: 2, c: g.end } });
+          }
+        });
+
+        // Linha 4: Cabeçalhos das Colunas
+        headers.forEach((h, c) => {
+          setStyledCell(ws, 3, c, h, S_TH);
+        });
+
+        // Linhas de Dados + Linhas em Branco (mínimo 35 linhas de tabela para manter o visual idêntico)
+        const totalDataRows = Math.max(35, rowsData.length + 10);
+        for (let i = 0; i < totalDataRows; i++) {
+          const r = 4 + i;
+          const rowObj = rowsData[i] || null;
+
+          for (let c = 0; c < totalCols; c++) {
+            const isGreen = greenCols.includes(c);
+            const isRes = c === resColIdx;
+            const cellInfo = rowObj ? rowObj[c] : null;
+            const val = cellInfo ? cellInfo.v : "";
+            const formula = cellInfo ? cellInfo.f : undefined;
+
+            let style = isGreen ? S_TD_GREEN : (cellInfo && cellInfo.align === "left" ? S_TD_LEFT : S_TD_CENTER);
+            if (isRes && val === "APROVADO") style = S_TD_RES_OK;
+            else if (isRes && (val === "REPROVADO" || val === "PARCIAL")) style = S_TD_RES_NOK;
+
+            setStyledCell(ws, r, c, val, style, formula);
+          }
+        }
+
+        // Rodapé: Legenda e Aprovação da Qualidade
+        const rLegenda = 4 + totalDataRows + 1;
+        setStyledCell(ws, rLegenda, 0, "Legenda:", S_FOOTER_BOLD);
+        setStyledCell(
+          ws,
+          rLegenda,
+          1,
+          "Células em branco = preencher | Colunas verdes = cálculo automático | C = Conforme · NC = Não conforme · NA = Não aplicável",
+          S_FOOTER_TEXT
+        );
+        merges.push({ s: { r: rLegenda, c: 1 }, e: { r: rLegenda, c: totalCols - 1 } });
+
+        const rAprov = rLegenda + 2;
+        setStyledCell(ws, rAprov, 0, "Aprovação da Qualidade:", S_FOOTER_BOLD);
+        merges.push({ s: { r: rAprov, c: 0 }, e: { r: rAprov, c: 2 } });
+        setStyledCell(ws, rAprov, 4, "Assinatura: ____________________________", S_FOOTER_TEXT);
+        merges.push({ s: { r: rAprov, c: 4 }, e: { r: rAprov, c: 8 } });
+        setStyledCell(ws, rAprov, 10, "Data: ____/____/______", S_FOOTER_TEXT);
+        merges.push({ s: { r: rAprov, c: 10 }, e: { r: rAprov, c: 13 } });
+
+        ws["!ref"] = `A1:${colLetter(totalCols - 1)}${rAprov + 1}`;
+        ws["!merges"] = merges;
+        ws["!cols"] = colWidths.map(w => ({ wch: w }));
+        const rowsMeta = [
+          { hpt: 28 }, // Linha 1
+          { hpt: 20 }, // Linha 2
+          { hpt: 20 }, // Linha 3
+          { hpt: 34 }  // Linha 4
+        ];
+        for (let i = 0; i < totalDataRows; i++) rowsMeta.push({ hpt: 20 });
+        ws["!rows"] = rowsMeta;
+
+        return ws;
+      }
+
+      // -----------------------------------------------------------------------
+      // ABA 1: Camada Pintura (RQ-INS-01) — 23 colunas (A a W)
+      // -----------------------------------------------------------------------
+      const camadaRecords = orderedRecords.filter(r => r.camada);
+      const camadaRowsData = camadaRecords.map((r, idx) => {
+        const excelRow = 5 + idx;
+        const c = r.camada;
+        const dVal = c.demaos !== "" ? Number(c.demaos) : "";
+        const minVal = c.espMin !== "" ? Number(c.espMin) : "";
+        const maxVal = c.espMax !== "" ? Number(c.espMax) : "";
+        const l1 = c.l1 !== "" ? Number(c.l1) : "";
+        const l2 = c.l2 !== "" ? Number(c.l2) : "";
+        const l3 = c.l3 !== "" ? Number(c.l3) : "";
+        const l4 = c.l4 !== "" ? Number(c.l4) : "";
+        const l5 = c.l5 !== "" ? Number(c.l5) : "";
+        const med = c.media !== "" ? Number(c.media) : "";
+        const men = c.menor !== "" ? Number(c.menor) : "";
+        const mai = c.maior !== "" ? Number(c.maior) : "";
+
+        const minFormula = c.tinta !== "Especificação Cliente"
+          ? `IF(F${excelRow}="","",IFERROR(INDEX(Tintas!$C$4:$C$20,MATCH(F${excelRow},Tintas!$A$4:$A$20,0))*H${excelRow},${minVal || 40}))`
+          : undefined;
+        const maxFormula = c.tinta !== "Especificação Cliente"
+          ? `IF(F${excelRow}="","",IFERROR(INDEX(Tintas!$D$4:$D$20,MATCH(F${excelRow},Tintas!$A$4:$A$20,0))*H${excelRow},${maxVal || 300}))`
+          : undefined;
+
+        return [
+          { v: r.data },
+          { v: r.op },
+          { v: r.cliente, align: "left" },
+          { v: r.peca, align: "left" },
+          { v: c.etapa, align: "left" },
+          { v: c.tinta, align: "left" },
+          { v: r.cor },
+          { v: dVal },
+          { v: minVal, f: minFormula },
+          { v: maxVal, f: maxFormula },
+          { v: l1 },
+          { v: l2 },
+          { v: l3 },
+          { v: l4 },
+          { v: l5 },
+          { v: med, f: `IF(COUNT(K${excelRow}:O${excelRow})=0,"",ROUND(AVERAGE(K${excelRow}:O${excelRow}),0))` },
+          { v: men, f: `IF(COUNT(K${excelRow}:O${excelRow})=0,"",MIN(K${excelRow}:O${excelRow}))` },
+          { v: mai, f: `IF(COUNT(K${excelRow}:O${excelRow})=0,"",MAX(K${excelRow}:O${excelRow}))` },
+          { v: c.resultado, f: `IF(COUNT(K${excelRow}:O${excelRow})=0,"",IF(AND(Q${excelRow}>=I${excelRow},R${excelRow}<=J${excelRow}),"APROVADO","REPROVADO"))` },
+          { v: c.encontrado, align: "left" },
+          { v: c.acao, align: "left" },
+          { v: c.medidor },
+          { v: r.responsavel, align: "left" }
+        ];
+      });
+
+      const wsCamada = buildInspectionSheet({
+        title: "REGISTRO DE INSPEÇÃO DE CAMADA DE PINTURA (ESPESSURA SECA)",
+        code: "RQ-INS-01",
+        totalCols: 23,
+        groups: [
+          { start: 0, end: 6, label: "IDENTIFICAÇÃO" },
+          { start: 7, end: 9, label: "ESPECIFICAÇÃO (FICHA TÉCNICA)" },
+          { start: 10, end: 14, label: "LEITURAS DE ESPESSURA SECA (µm)" },
+          { start: 15, end: 18, label: "CÁLCULO" },
+          { start: 19, end: 22, label: "REGISTRO" }
+        ],
+        headers: [
+          "Data", "OP", "Cliente", "Peça / Item", "Etapa", "Tinta (Realfix)", "Cor (RAL / Munsell)",
+          "Nº demãos", "Esp. mín. (µm)", "Esp. máx. (µm)",
+          "L1", "L2", "L3", "L4", "L5",
+          "Média (µm)", "Menor (µm)", "Maior (µm)", "Resultado",
+          "Encontrado (descrição da não conformidade)", "Ação / Disposição", "Medidor (nº série)", "Responsável"
+        ],
+        greenCols: [8, 9, 15, 16, 17, 18],
+        resColIdx: 18,
+        rowsData: camadaRowsData,
+        colWidths: [12, 11, 18, 22, 22, 20, 16, 11, 13, 13, 8, 8, 8, 8, 8, 12, 12, 12, 14, 32, 28, 16, 18]
+      });
+      XLSX.utils.book_append_sheet(wb, wsCamada, "Camada Pintura");
+
+      // -----------------------------------------------------------------------
+      // ABA 2: Tintas (Cadastro Oficial Realfix) — 8 colunas (A a H)
+      // -----------------------------------------------------------------------
+      const wsTintas = {};
+      const tintasMerges = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } }
+      ];
+      for (let c = 0; c < 8; c++) {
+        setStyledCell(wsTintas, 0, c, c === 0 ? "CADASTRO DE TINTAS — ESPESSURA SECA POR DEMÃO (FICHAS TÉCNICAS REALFIX)" : "", S_TITLE);
+        setStyledCell(wsTintas, 1, c, c === 0 ? "Para incluir nova tinta: preencher a próxima linha livre (até a linha 20) — ela aparece automaticamente na lista do formulário. Valores em µm por demão." : "", S_GROUP);
+      }
+      const tintasHeaders = [
+        "Tinta", "Tipo", "Esp. seca mín. (µm/demão)", "Esp. seca máx. (µm/demão)",
+        "Sólidos por volume", "Cores", "Temp. máx. serviço", "Fonte / Observação"
+      ];
+      tintasHeaders.forEach((h, c) => setStyledCell(wsTintas, 2, c, h, S_TH));
+
+      const tintasCatalog = [
+        ["Realux 14 Primer", "Primer alquídico anticorrosivo", 20, 150, "45 ± 5%", "Munsell, RAL ou padrão", "—", "Ficha Realux 14 Primer (SET/21). Rendimento 12,8 m²/l @ 35 µm — coerente."],
+        ["Realux 27 DF", "Primer e acabamento sintético (dupla função)", 20, 150, "45 ± 3%", "Munsell, RAL ou padrão", "60 °C (calor seco)", "Ficha Realux 27 DF (MAR/25). Rendimento 12,8 m²/l @ 35 µm."],
+        ["Realthane 577 DF", "Primer e acabamento PU alifático bicomponente (dupla função)", 20, 150, "45 ± 3%", "Munsell, RAL ou padrão", "—", "Ficha Realthane 577 DF. Rendimento 6,9 m²/l @ 65 µm — coerente."],
+        ["Realterm 26 DF", "Acabamento silicone modificado — alta temperatura", 20, 150, "30 ± 5%", "Alumínio, grafite, preto, vermelho óxido", "200 a 600 °C (conforme versão)", "Ficha Realterm 26 DF. Rendimento 12 m²/l @ 25 µm — coerente."]
+      ];
+      for (let i = 0; i < 17; i++) {
+        const r = 3 + i;
+        const item = tintasCatalog[i] || ["", "", "", "", "", "", "", ""];
+        for (let c = 0; c < 8; c++) {
+          const isNum = (c === 2 || c === 3) && item[c] !== "";
+          setStyledCell(wsTintas, r, c, item[c], isNum ? S_TD_CENTER : S_TD_LEFT);
+        }
+      }
+      wsTintas["!ref"] = "A1:H20";
+      wsTintas["!merges"] = tintasMerges;
+      wsTintas["!cols"] = [22, 36, 18, 18, 18, 26, 22, 48].map(w => ({ wch: w }));
+      wsTintas["!rows"] = [{ hpt: 28 }, { hpt: 22 }, { hpt: 32 }];
+      XLSX.utils.book_append_sheet(wb, wsTintas, "Tintas");
+
+      // -----------------------------------------------------------------------
+      // ABA 3: Visual Pintura (RQ-INS-02) — 17 colunas (A a Q)
+      // -----------------------------------------------------------------------
+      const vpRecords = orderedRecords.filter(r => r.visualPintura);
+      const vpRowsData = vpRecords.map((r, idx) => {
+        const excelRow = 5 + idx;
+        const v = r.visualPintura;
+        return [
+          { v: r.data },
+          { v: r.op },
+          { v: r.cliente, align: "left" },
+          { v: r.peca, align: "left" },
+          { v: r.cor },
+          { v: v.itens.escorrimento || "" },
+          { v: v.itens.casca_laranja || "" },
+          { v: v.itens.bolhas || "" },
+          { v: v.itens.falha_cobertura || "" },
+          { v: v.itens.contaminacao || "" },
+          { v: v.itens.riscos || "" },
+          { v: v.itens.tonalidade || "" },
+          { v: v.itens.aderencia || "" },
+          { v: v.resultado, f: `IF(COUNTA(F${excelRow}:M${excelRow})=0,"",IF(COUNTIF(F${excelRow}:M${excelRow},"NC")>0,"REPROVADO","APROVADO"))` },
+          { v: v.encontrado, align: "left" },
+          { v: v.acao, align: "left" },
+          { v: r.responsavel, align: "left" }
+        ];
+      });
+
+      const wsVp = buildInspectionSheet({
+        title: "REGISTRO DE INSPEÇÃO VISUAL DE PINTURA",
+        code: "RQ-INS-02",
+        totalCols: 17,
+        groups: [
+          { start: 0, end: 4, label: "IDENTIFICAÇÃO" },
+          { start: 5, end: 12, label: "ITENS VERIFICADOS (C / NC / NA)" },
+          { start: 13, end: 13, label: "RESULTADO" },
+          { start: 14, end: 16, label: "REGISTRO" }
+        ],
+        headers: [
+          "Data", "OP", "Cliente", "Peça / Item", "Cor (RAL)",
+          "Escorrimento", "Casca de laranja", "Bolhas / Crateras", "Falha de cobertura",
+          "Contaminação / Inclusões", "Riscos / Danos", "Tonalidade / Brilho", "Aderência (fita)",
+          "Resultado",
+          "Encontrado (descrição da não conformidade)", "Ação / Disposição", "Responsável"
+        ],
+        greenCols: [13],
+        resColIdx: 13,
+        rowsData: vpRowsData,
+        colWidths: [12, 11, 18, 22, 15, 14, 15, 15, 16, 18, 14, 16, 15, 14, 32, 28, 18]
+      });
+      XLSX.utils.book_append_sheet(wb, wsVp, "Visual Pintura");
+
+      // -----------------------------------------------------------------------
+      // ABA 4: Visual Solda (RQ-INS-03) — 19 colunas (A a S)
+      // -----------------------------------------------------------------------
+      const vsRecords = orderedRecords.filter(r => r.visualSolda);
+      const vsRowsData = vsRecords.map((r, idx) => {
+        const excelRow = 5 + idx;
+        const s = r.visualSolda;
+        return [
+          { v: r.data },
+          { v: r.op },
+          { v: r.cliente, align: "left" },
+          { v: r.peca, align: "left" },
+          { v: s.processo },
+          { v: s.soldador },
+          { v: s.itens.trincas || "" },
+          { v: s.itens.porosidade || "" },
+          { v: s.itens.mordedura || "" },
+          { v: s.itens.falta_fusao || "" },
+          { v: s.itens.sobreposicao || "" },
+          { v: s.itens.respingos || "" },
+          { v: s.itens.escoria || "" },
+          { v: s.itens.dimensao_cordao || "" },
+          { v: s.itens.acabamento_geom || "" },
+          { v: s.resultado, f: `IF(COUNTA(G${excelRow}:O${excelRow})=0,"",IF(COUNTIF(G${excelRow}:O${excelRow},"NC")>0,"REPROVADO","APROVADO"))` },
+          { v: s.encontrado, align: "left" },
+          { v: s.acao, align: "left" },
+          { v: r.responsavel, align: "left" }
+        ];
+      });
+
+      const wsVs = buildInspectionSheet({
+        title: "REGISTRO DE INSPEÇÃO VISUAL DE SOLDA",
+        code: "RQ-INS-03",
+        totalCols: 19,
+        groups: [
+          { start: 0, end: 5, label: "IDENTIFICAÇÃO" },
+          { start: 6, end: 14, label: "DESCONTINUIDADES VERIFICADAS (C / NC / NA)" },
+          { start: 15, end: 15, label: "RESULTADO" },
+          { start: 16, end: 18, label: "REGISTRO" }
+        ],
+        headers: [
+          "Data", "OP", "Cliente", "Peça / Conjunto", "Processo", "Soldador (sinete)",
+          "Trincas", "Porosidade", "Mordedura", "Falta de fusão / penetração",
+          "Sobreposição", "Respingos", "Escória", "Dimensão / perna do cordão", "Acabamento / Geometria",
+          "Resultado",
+          "Encontrado (descrição da não conformidade)", "Ação / Disposição", "Responsável"
+        ],
+        greenCols: [15],
+        resColIdx: 15,
+        rowsData: vsRowsData,
+        colWidths: [12, 11, 18, 22, 15, 16, 11, 12, 12, 18, 13, 12, 11, 18, 18, 14, 32, 28, 18]
+      });
+      XLSX.utils.book_append_sheet(wb, wsVs, "Visual Solda");
+
+      const safeCompany = currentCompany
+        ? "_" + currentCompany.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_|_$/g, "")
+        : "";
+      const fileName = `Registros_Inspecao_Pintura_Solda${safeCompany}_${getTodayISO()}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+      showToast(`Arquivo ${fileName} exportado no layout oficial SGQ (4 abas)!`, "success");
+    }
+
+    // =========================================================================
+    // 8. COPIAR CÓDIGO HTML PARA GOOGLE SITES E UTILITÁRIOS UI
+    // =========================================================================
+    function copyFullHtmlToClipboard() {
+      const fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullHtml).then(() => {
+          showToast("Código HTML copiado! Cole em Incorporar > Incorporar código no Google Sites.", "success");
+        }).catch(() => {
+          showToast("Não foi possível copiar automaticamente. Use o arquivo .html baixado.", "error");
+        });
+      }
+    }
+
+    function openActionConfirm(title, message, onOk) {
+      document.getElementById("actionModalTitle").textContent = title;
+      document.getElementById("actionModalMsg").textContent = message;
+      actionCallback = onOk;
+      const modal = document.getElementById("actionConfirmModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    document.getElementById("actionModalCancel").addEventListener("click", () => {
+      const modal = document.getElementById("actionConfirmModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      actionCallback = null;
+    });
+
+    document.getElementById("actionModalOk").addEventListener("click", () => {
+      const modal = document.getElementById("actionConfirmModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      if (typeof actionCallback === "function") actionCallback();
+      actionCallback = null;
+    });
+
+    function showToast(msg, type = "info") {
+      const container = document.getElementById("toastContainer");
+      const colors = {
+        success: "bg-emerald-900 border-emerald-600 text-white",
+        error: "bg-red-900 border-red-600 text-white",
+        info: "bg-slate-900 border-slate-700 text-white"
+      };
+      const icon = type === "success" ? "fa-circle-check text-emerald-400" : type === "error" ? "fa-circle-xmark text-red-400" : "fa-circle-info text-blue-400";
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto border px-3.5 py-2.5 rounded-xl shadow-lg text-xs font-bold flex items-center gap-2.5 transition-opacity duration-300 ${colors[type] || colors.info}`;
+      el.innerHTML = `<i class="fa-solid ${icon} text-sm"></i><span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        setTimeout(() => el.remove(), 300);
+      }, 3400);
+    }
+
+    // Inicialização
+    window.addEventListener("DOMContentLoaded", () => {
+      initExitProtection();
+      loadSavedData();
+    });
+  </script>
+</body>
+</html>
